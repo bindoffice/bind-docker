@@ -283,6 +283,7 @@ services:
       args:
         STARLING_VERSION: ${STARLING_VERSION:-0.4.0}
     restart: always
+    command: ["-p", "/etc/starling", "-c", "starling.conf", "-g", "daemon off;"]
     environment:
       DOMAIN: "${DOMAIN}"
       ACME_EMAIL: "${ACME_EMAIL:-}"
