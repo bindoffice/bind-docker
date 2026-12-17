@@ -5,4 +5,4 @@ set -a # 将所有变量自动导出
 set +a
 
 docker pull "$DOCKER_REGISTRY"bindoffice/bindmeet:latest
-docker pull "$DOCKER_REGISTRY"bindoffice/starling:${STARLING_VERSION:-0.4.0}
+docker pull "$DOCKER_REGISTRY"bindoffice/starling:${STARLING_VERSION:-latest}

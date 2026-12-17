@@ -44,14 +44,16 @@ services:
       - redis
 
   starling:
-    image: ${DOCKER_REGISTRY}bindoffice/starling:${STARLING_VERSION:-0.4.0}
+    image: ${DOCKER_REGISTRY}bindoffice/starling:${STARLING_VERSION:-latest}
     # 本地没有上传镜像时，从相邻的 starling 源码目录构建。
     build:
       context: ../../starling
       args:
-        STARLING_VERSION: ${STARLING_VERSION:-0.4.0}
+        STARLING_VERSION: ${STARLING_VERSION:-latest}
     container_name: meet_starling
     restart: always
+    # 显式指定模板渲染入口，避免旧镜像缺少 ENTRYPOINT 时把 -p 当成可执行文件。
+    entrypoint: ["/usr/local/bin/starling-entrypoint"]
     command: ["-p", "/etc/starling", "-c", "starling.conf", "-g", "daemon off;"]
     environment:
       DOMAIN: "${DOMAIN}"
