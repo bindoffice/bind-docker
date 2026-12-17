@@ -6,7 +6,7 @@ set +a;
 
 
 # 与 bin/update.sh 拉取的镜像保持一致 / keep in sync with the images pulled by bin/update.sh
-List="bindinbox bindtask bindsearch bindmeet bindsmtp bindimap bindoffice bindmqtt bindmcp bindstore"
+List="bindinbox bindtask bindsearch bindmeet bindsmtp bindimap bindoffice bindmqtt bindmcp bindstore starling"
 
 for name in $List;
 do

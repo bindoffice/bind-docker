@@ -3,7 +3,7 @@
 # Renew the ACME certificate, then install it into the TLS services.
 #
 # Safe to run repeatedly (for example from cron): the ACME endpoint is only
-# called when the certificate nginx currently serves is close to expiring.
+# Legacy helper for explicitly managed non-HTTP certificates.
 # That keeps us well clear of the Let's Encrypt duplicate-certificate rate
 # limit (5 per week), which a naive daily renewal would run into.
 #
@@ -26,7 +26,7 @@ set -a # 将所有变量自动导出
 set +a
 
 RENEW_DAYS="${CERT_RENEW_DAYS:-30}"
-CERT="nginx/certs/cert.crt"
+CERT="starling/certs/cert.crt"
 
 # `openssl x509 -checkend` exits non-zero when the certificate expires within
 # the given window (or when it is missing/unreadable), i.e. exactly when we
@@ -38,7 +38,8 @@ if [ -z "$CERT_FORCE_RENEW" ] && [ -f "$CERT" ] && \
 fi
 
 echo "renewing certificate for $DOMAIN"
-if ! curl -fsS -X POST -d "domain=$DOMAIN" "http://$DOMAIN/acme/renew"; then
+CERT_API_URL="${CERT_API_URL:-http://${MEET_ADDR:-127.0.0.1:8888}}"
+if ! curl -fsS -X POST -d "domain=$DOMAIN" "$CERT_API_URL/acme/renew"; then
 	echo "ACME renewal request failed" >&2
 	exit 1
 fi

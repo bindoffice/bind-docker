@@ -1,7 +1,8 @@
 #!/bin/sh
 #
-# Install the certificate issued by the ACME client into every service that
-# terminates TLS, then make the running services pick it up.
+# Install the certificate issued by the ACME client into every non-HTTP TLS
+# service, then make the running services pick it up. Starling manages the
+# public HTTP certificate itself.
 #
 # The ACME client writes the pair into BIND_CERT_DIR, which is bind-mounted
 # from ./bindinbox/certs (office/docs) or ./bindmeet/certs (meet). Each TLS
@@ -24,8 +25,9 @@ if [ -z "$SRC_DIR" ]; then
 	exit 1
 fi
 
-# nginx terminates HTTPS, bindsmtp SMTP/submission, bindimap IMAPS.
-for dest in nginx/certs smtp/certs imap/certs; do
+# Starling's public HTTPS certificate is automatic. This distributes the
+# bindinbox-issued pair to the MQTT TLS listener and any mail TLS services.
+for dest in starling/certs smtp/certs imap/certs; do
 	[ -d "$dest" ] || continue
 	\cp -f "$SRC_DIR/cert.crt" "$dest/cert.crt"
 	\cp -f "$SRC_DIR/cert.key" "$dest/cert.key"
@@ -35,13 +37,13 @@ done
 # Only touch services this deployment actually defines.
 SERVICES=$(docker compose config --services 2>/dev/null)
 
-if printf '%s\n' "$SERVICES" | grep -qx nginx; then
-	# nginx keeps the certificate in memory, so it has to be reloaded (not
-	# restarted) to serve the new pair without dropping connections.
-	if docker compose exec -T nginx nginx -s reload >/dev/null 2>&1; then
-		echo "nginx reloaded"
+if printf '%s\n' "$SERVICES" | grep -qx starling; then
+	# The MQTT listener keeps its certificate in memory, so reload Starling
+	# without dropping the automatically managed HTTP TLS connections.
+	if docker compose exec -T starling starling -s reload -p /etc/starling -c nginx.conf >/dev/null 2>&1; then
+		echo "starling reloaded"
 	else
-		echo "nginx is not running; it will use the new certificate on next start"
+		echo "starling is not running; it will use the new MQTT certificate on next start"
 	fi
 fi
 

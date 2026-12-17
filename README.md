@@ -42,7 +42,7 @@ PostgreSQL is the only supported database: the `postgres` + `postgres-init` serv
 
   # change variables in .env
 
-  # generate self signed ssl certs for nginx, will be replaced by `make cert`
+  # Starling 自动签发 Web HTTPS；此命令仅为 MQTT/邮件 TLS 生成初始自签名证书
   make openssl
 
   # docker-compose up -d
@@ -63,6 +63,7 @@ PostgreSQL is the only supported database: the `postgres` + `postgres-init` serv
 
   # change variables in .env
 
+  # 首次没有已上传的 Starling 镜像时，会从相邻的 ../../starling 源码目录构建
   make openssl
 
   make
@@ -83,16 +84,25 @@ PostgreSQL is the only supported database: the `postgres` + `postgres-init` serv
 
   # change variables in .env
 
-  make openssl
-
   make
 ```
 
 打开首页 [http://127.0.0.1:8888](http://127.0.0.1:8888)
 
-# 证书自动续期 Certificate auto-renewal
+# Starling 自动 HTTPS Automatic HTTPS
 
-`make cert` 通过 ACME（Let's Encrypt 等）申请正式证书，有效期只有 3 个月，手动 `make renew` 很容易忘记。装一条 crontab 即可自动续期：
+Web 入口已由 `starling` 服务替换 nginx。Starling 默认根据 `DOMAIN` 自动申请、
+续期并热加载 HTTPS 证书，证书保存在各部署目录的 `starling/auto_https/`：
+
+- HTTP-01 校验要求 `DOMAIN` 的 80/443 端口可从公网访问。
+- `ACME_EMAIL` 是申请证书使用的联系邮箱。
+- `STARLING_VERSION` 决定使用的 `bindoffice/starling` 镜像版本。
+- 首次在本机构建镜像：`make starling-build`；镜像上传后也可以先
+  `docker compose pull starling`。
+
+邮件、IMAP 和独立 MQTT TLS 端口（41883）不属于 Starling 的 HTTP 自动证书范围，
+仍使用原 `make cert` / `make renew` 证书分发链路。只有这些非 HTTP TLS 入口需要
+安装定时任务：
 
 ```
   make cron      # 安装定时续期任务（可重复执行，会替换旧任务）
@@ -100,9 +110,9 @@ PostgreSQL is the only supported database: the `postgres` + `postgres-init` serv
   sh bin/cert-cron.sh show   # 查看已安装的任务
 ```
 
-定时任务实际执行的是 `make renew`，它是**幂等**的：脚本先用 `openssl x509 -checkend` 检查 nginx 正在使用的证书，剩余有效期大于 `CERT_RENEW_DAYS`（默认 30 天）时直接跳过，所以每天跑也不会触发 Let's Encrypt 的重复证书频率限制（同一组域名每周 5 张）。
+定时任务实际执行的是 `make renew`，它是**幂等**的：脚本先用 `openssl x509 -checkend` 检查非 HTTP TLS 服务正在使用的证书，剩余有效期大于 `CERT_RENEW_DAYS`（默认 30 天）时直接跳过。
 
-只有临近过期时才会：调用 ACME 续期接口 → 把新证书分发到 `nginx/certs`、`smtp/certs`、`imap/certs` → reload nginx、重启 `bindsmtp`/`bindimap`（需要立即生效的邮件服务）。日志追加写入 `<部署目录>/logs/cert-renew.log`。
+只有临近过期时才会：调用 ACME 续期接口 → 把新证书分发到 `starling/certs`、`smtp/certs`、`imap/certs` → reload Starling、重启 `bindsmtp`/`bindimap`。日志追加写入 `<部署目录>/logs/cert-renew.log`。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -139,6 +149,6 @@ PostgreSQL is the only supported database: the `postgres` + `postgres-init` serv
 - `bindmeet/config.yaml`（`office/`、`docs/`）
 - `1`、`2`（CA 证书包，`office/`、`docs/`、`meet/` 三处）
 
-`nginx/` 配置以及 `bin/remove.sh`、`bin/update.sh` 依赖各部署实际运行的服务，`docs/` 作为精简部署与 `office/` 不同，属正常差异。
+`starling/` 配置以及 `bin/remove.sh`、`bin/update.sh` 依赖各部署实际运行的服务，`docs/` 作为精简部署与 `office/` 不同，属正常差异。
 
 修改以上任一文件时，请**同时更新对应的多个目录**，否则会造成配置漂移。

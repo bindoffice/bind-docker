@@ -11,11 +11,17 @@ set -a # 将所有变量自动导出
 . ./.env
 set +a
 
-CERT_DIR="nginx/certs"
+CERT_DIR="starling/certs"
 CRT="$CERT_DIR/cert.crt"
 KEY="$CERT_DIR/cert.key"
 
 mkdir -p "$CERT_DIR"
+
+# Preserve the pair from the previous nginx deployment when upgrading.
+if [ ! -f "$CRT" ] && [ -f "nginx/certs/cert.crt" ] && [ -f "nginx/certs/cert.key" ]; then
+	\cp -f nginx/certs/cert.crt "$CRT"
+	\cp -f nginx/certs/cert.key "$KEY"
+fi
 
 if [ -f "$CRT" ] && [ -f "$KEY" ]; then
 	echo "Certificates already exist at $CRT and $KEY; skipping generation."
@@ -26,7 +32,8 @@ else
 		-subj "/CN=$DOMAIN"
 fi
 
-# bindsmtp / bindimap mount their own cert dirs; keep them in sync with nginx
+# Starling auto-manages the public HTTP certificate. This helper remains for
+# explicit/offline certificate bootstrapping.
 # (same destinations as bin/cert-distribute.sh after ACME).
 for dest in smtp/certs imap/certs; do
 	[ -d "$dest" ] || continue

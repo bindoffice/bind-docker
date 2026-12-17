@@ -1,0 +1,113 @@
+server {
+    listen 80 default_server;
+    listen [::]:80;
+    http2 on;
+    server_name ${DOMAIN};
+
+    set $base /data/www/inbox;
+    root $base;
+    index index.html;
+
+    access_log /var/log/starling/inbox.access.log combined buffer=512k flush=1m;
+    error_log /var/log/starling/inbox.error.log warn;
+
+    # 方案二:后端用 BIND_OSS_ADDR(127.0.0.1:9000) 签 /{bucket}/{object},
+    # 再把对外 URL 改成 /oss/{bucket}/{object}。Starling 必须还原签名时的 Host 与路径。
+    location ^~ /oss/ {
+        proxy_http_version 1.1;
+        proxy_buffering on;
+
+        proxy_set_header Host "127.0.0.1:9000";
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Authorization $http_authorization;
+
+        proxy_redirect http://127.0.0.1:9000/ /;
+        proxy_redirect http://minioserver/ /;
+
+        proxy_cache S3-cache;
+        proxy_buffers 8 16k;
+        proxy_buffer_size 16k;
+        proxy_busy_buffers_size 32k;
+        proxy_cache_convert_head off;
+        proxy_cache_bypass $http_cachepurge;
+        proxy_cache_key "$scheme$host$request_method$uri$is_args$args";
+        proxy_cache_methods GET HEAD;
+        proxy_cache_valid 200 24h;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+        proxy_cache_lock on;
+        proxy_cache_revalidate on;
+
+        add_header Cache-Control max-age=31536000;
+        add_header X-Cache-Status $upstream_cache_status;
+
+        # Starling 目前未实现 Nginx slice filter，按完整对象缓存。
+        proxy_pass http://minioserver/;
+    }
+
+    location ^~ /minio/ {
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_pass http://minioserver;
+    }
+
+    location ^~ /rtc {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_pass http://meetserver/rtc;
+    }
+
+    location ^~ /bind-static {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_pass http://staticserver/bind-static;
+    }
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_pass http://webserver;
+    }
+}
+
+# MQTT over WebSocket keeps its dedicated TLS port. Starling automatic HTTPS
+# manages the public HTTP certificate; this listener uses the certificate
+# distributed by bin/cert-distribute.sh for the non-HTTP service.
+server {
+    listen 41883 ssl default_server;
+    listen [::]:41883 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    set $base /data/www/inbox;
+    root $base;
+    index index.html;
+
+    ssl_certificate /etc/starling/certs/cert.crt;
+    ssl_certificate_key /etc/starling/certs/cert.key;
+
+    access_log /var/log/starling/mqtt.access.log combined buffer=512k flush=1m;
+    error_log /var/log/starling/mqtt.error.log warn;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_buffering off;
+        proxy_pass http://mqttserver;
+    }
+}

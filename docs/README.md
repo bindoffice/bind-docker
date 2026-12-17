@@ -18,6 +18,10 @@ A slim deployment of the document services (drive, docs, sheets, slides, note), 
 
 打开首页 [http://127.0.0.1:40008](http://127.0.0.1:40008)
 
+`starling` 镜像未上传时，Compose 会从相邻的 `../../starling` 源码目录构建；
+也可以先运行 `make starling-build`，或在镜像发布后执行
+`docker compose pull starling`。
+
 ## 数据库 / 缓存端口暴露 Exposing the database and cache ports
 
 `postgres` 和 `redis` 不使用 host 网络（host 模式下 `ports` 会被忽略，端口无法暴露给宿主机），两者都把对应的 `*_ADDR` 变量直接当作发布地址：
@@ -48,9 +52,15 @@ redis-cli -h 127.0.0.1 -p 6379
 
 Every other service still runs with host networking and reaches these two published ports over `127.0.0.1:<port>`, so `BIND_SQLDB`, `BIND_SESSION_HEDIS_HOST` etc. need no change. Note that connections arriving through the published port do not come from `127.0.0.1`; postgres therefore matches `host all all all scram-sha-256` in `pg_hba.conf` and must supply `POSTGRES_PASSWORD`.
 
-## 证书自动续期 Certificate auto-renewal
+## Starling 与证书 Starling and certificates
 
-`make cron` 安装 crontab（默认每天执行一次 `make renew`），`make uncron` 卸载，`sh bin/cert-cron.sh show` 查看。`make renew` 是幂等的，仅在证书剩余时间少于 `CERT_RENEW_DAYS`（默认 30 天）时才真正续期并 reload nginx。详见仓库根目录 [../README.md](../README.md)。
+Web 入口由 `starling` 服务提供。只要 `.env` 中的 `DOMAIN` 已正确解析并开放
+80/443，Starling 会自动申请、续期并热加载 HTTPS 证书，保存在
+`starling/auto_https/`，不再需要为 Web 入口运行 `make cert` 或 `make cron`。
+
+独立 MQTT TLS（41883）仍读取 `starling/certs/`。需要自动续期该证书时，
+`make cron` 会安装 crontab（默认每天执行一次 `make renew`）。详见仓库根目录
+[../README.md](../README.md)。
 
 ## 共享配置需多处同步 Shared config must be kept in sync
 

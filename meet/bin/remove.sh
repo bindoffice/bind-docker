@@ -5,7 +5,7 @@ set -a; # 将所有变量自动导出
 set +a;
 
 # 与 bin/update.sh 拉取的镜像保持一致 / keep in sync with the images pulled by bin/update.sh
-List="bindmeet"
+List="bindmeet starling"
 
 for name in $List;
 do

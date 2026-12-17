@@ -1,10 +1,13 @@
 all:  compose-up
 
-compose-up: openssl
-	docker compose up -d
+compose-up:
+	docker compose up -d --remove-orphans
 
-orb: openssl
-	docker compose up -d
+starling-build:
+	docker compose build starling
+
+orb:
+	docker compose up -d --remove-orphans
 
 cert:generate copy
 
