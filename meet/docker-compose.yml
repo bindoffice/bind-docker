@@ -65,7 +65,4 @@ services:
       - ./starling/auto_https:/var/lib/starling/auto_https
       - ./starling/certs:/etc/starling/certs
 
-    depends_on:
-      - redis
-      - bindmeet
     network_mode: "host"

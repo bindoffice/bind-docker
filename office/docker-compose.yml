@@ -442,8 +442,6 @@ services:
       - ./starling/logs:/var/log/starling
       - ./starling/auto_https:/var/lib/starling/auto_https
       - ./starling/certs:/etc/starling/certs
-    depends_on:
-      - bindinbox
     network_mode: "host"
 
   rspamd:
