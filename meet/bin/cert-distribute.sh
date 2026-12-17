@@ -37,7 +37,7 @@ done
 SERVICES=$(docker compose config --services 2>/dev/null)
 
 if printf '%s\n' "$SERVICES" | grep -qx starling; then
-	if docker compose exec -T starling starling -s reload -p /etc/starling -c nginx.conf >/dev/null 2>&1; then
+	if docker compose exec -T starling starling -s reload -p /etc/starling -c starling.conf >/dev/null 2>&1; then
 		echo "starling reloaded"
 	else
 		echo "starling is not running; it will use the new certificate on next start"

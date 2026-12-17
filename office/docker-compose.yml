@@ -423,18 +423,18 @@ services:
       BIND_CLI_BASE_URL: "http://${BINDIP}:40008"
 
   starling:
-    image: ${DOCKER_REGISTRY}bindoffice/starling:${STARLING_VERSION:-0.3.1}
+    image: ${DOCKER_REGISTRY}bindoffice/starling:${STARLING_VERSION:-0.4.0}
     # 本地没有上传镜像时，从相邻的 starling 源码目录构建。
     build:
       context: ../../starling
       args:
-        STARLING_VERSION: ${STARLING_VERSION:-0.3.1}
+        STARLING_VERSION: ${STARLING_VERSION:-0.4.0}
     restart: always
     environment:
       DOMAIN: "${DOMAIN}"
       ACME_EMAIL: "${ACME_EMAIL:-}"
     volumes:
-      - ./starling/conf/nginx.conf.template:/etc/starling/templates/nginx.conf:ro
+      - ./starling/conf/starling.conf.template:/etc/starling/templates/starling.conf:ro
       - ./starling/conf.d/inbox.conf.template:/etc/starling/templates/conf.d/default.conf:ro
       - ./starling/logs:/var/log/starling
       - ./starling/auto_https:/var/lib/starling/auto_https
